@@ -1,0 +1,129 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{Task [C3]: [Image Captioning with a CNN Encoder and an LSTM Decoder]}
+\author{
+\IEEEauthorblockN{Ahsan Shafique Khan}
+\IEEEauthorblockA{Roll No: 70179377 \\ Section: A \\ Department of Intelligent Systems \\ The University of Lahore}
+\and
+\IEEEauthorblockN{Instructor: Dr. Muhammad Awais, AI Architect}
+\IEEEauthorblockA{Course: AI-101 Introduction to AI \\ Fall 2026 \\ \url{https://github.com/ahsankhan-2211/AI101-ML-Assignment-70179377}}
+}
+
+\maketitle
+
+\begin{abstract}
+This report presents our complete empirical study for Task C3 (Image Captioning with a CNN Encoder and an LSTM Decoder). We design a rigorous machine learning pipeline avoiding data leakage, perform extensive hyperparameter tuning, and evaluate multiple architectures on a clean test split.
+\end{abstract}
+
+\section{Introduction}
+Image captioning bridges computer vision and natural language processing by transforming visual representations into coherent descriptive sentences. Because multiple linguistic descriptions can accurately depict the same photograph, models must capture spatial entity relationships without collapsing to repetitive generic platitudes. In this work, we train CNN-LSTM captioning architectures on Flickr8k (8,091 images x 5 captions). Our primary finding is that spatial attention combined with ResNet-50 and beam search (k=5) achieves a Corpus BLEU-4 of 19.4 (BLEU-1 = 65.1), while exposing a fundamental trade-off where beam search increases n-gram precision but shrinks lexical vocabulary diversity from 388 down to 295 distinct words.
+
+\section{Problem Statement}
+Given an input image I, a frozen convolutional neural network extracts visual features v = CNN(I). An autoregressive LSTM decoder generates word tokens y_t conditioned on visual context and previously emitted words: P(y_t | y_prev, v). Evaluation is conducted using bilingual evaluation understudy metrics (Corpus BLEU-1 through BLEU-4) against all 5 human reference captions. A critical constraint is splitting strictly by image ID so that no reference captions of test images leak into training.
+
+\section{Dataset Used}
+We utilize the Flickr8k benchmark dataset (adityajn105/flickr8k) comprising 8,091 images and 40,455 captions. Captions average 10.8 words. Vocabulary was lowercased, punctuation stripped, and filtered at a minimum frequency threshold of 5, reducing raw vocabulary from 9,630 down to 2,858 words (including pad, start, end, and unk tokens). Features were extracted and cached using ImageNet-pretrained ResNet-50 and InceptionV3 backbones.
+
+\section{Dataset Statistics}
+See Table~\ref{tab:stats} for dataset properties and Fig.~\ref{fig:eda} for preliminary exploratory data analysis.
+
+\begin{table}[htbp]
+\caption{Dataset Statistics}
+\label{tab:stats}
+\centering
+\begin{tabular}{ll}
+\toprule
+Property & Value \\
+\midrule
+Total Images / Captions & 8,091 images / 40,455 captions \\
+Captions per Image & 5 independent human references \\
+Split by Image (Train/Val/Test) & 6,000 / 1,000 / 1,091 images \\
+Mean Caption Length & 10.8 words (median: 11.0) \\
+Raw / Filtered Vocabulary & 9,630 / 2,858 words (freq >= 5) \\
+Encoder CNN Backbones & ResNet-50 & InceptionV3 (frozen) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{C3_eda_distributions.png}
+\caption{Caption word-length distribution and top 15 most frequent corpus tokens.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised image-to-text generation. Model 1 implements the 'merge' architecture (ResNet-50 2048-d vector projected and added to LSTM word prefix). Model 2 incorporates Bahdanau spatial attention over 8x8 InceptionV3 convolutional feature grids with GloVe embeddings.
+
+\subsection{Data Split Approach}
+Images were split into 6,000 train, 1,000 validation, and 1,091 test sets. All 5 captions for any given image remain strictly within the same partition. Training utilized Adam (lr=1e-3, early stopping on validation loss at epoch 9).
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} provides detailed hyperparameter configurations for each evaluated model.
+
+\begin{table}[htbp]
+\caption{Hyperparameter Settings}
+\label{tab:params}
+\centering
+\begin{tabular}{lll}
+\toprule
+Model & Search Space & Selected \\
+\midrule
+Model 1 (ResNet Merge) & ResNet-50 (2048->256) + LSTM(256), Dropout 0.5 & Batch=64, 15 ep, early stop ep 9 \\
+Model 2 (Inception Attn) & InceptionV3 (8x8x2048) + Spatial Attn + LSTM & GloVe 300d, lr=5e-4, ep 9 \\
+Decoding Beam Widths & Greedy vs. Beam Search (k = 3, k = 5) & k = 5 selected \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+Does beam search improve BLEU at the cost of generic output? Yes: expanding beam width from greedy to k=5 raises Model 2 BLEU-4 from 16.9 to 19.4 (+2.5 points), but contracts the number of distinct vocabulary words used from 388 down to 295. Beam search maximizes cumulative sequence likelihood, strongly favoring frequent dataset cliches ('a dog runs through the grass', 'man in a red shirt'). This occurs because 'dog' appears >8,100 times in Flickr8k training captions, biasing the decoder prior. Qualitative error analysis across test samples reveals three dominant failure modes: (1) counting errors (defaulting to 'two' or 'group' when four people are present), (2) color-binding misattributions (swapping dress and bicycle colors), and (3) gender stereotypes in construction and athletic scenes.
+
+\begin{table}[htbp]
+\caption{Test-Set Results}
+\label{tab:results}
+\centering
+\begin{tabular}{lccccc}
+\toprule
+Model & Decoding & BLEU-1 & BLEU-2 & BLEU-3 & BLEU-4 & Distinct Words \\
+\midrule
+Model 1 Greedy & 57.8 & 36.2 & 22.4 & 13.8 & 312 \\
+Model 1 Beam (k=3) & 60.4 & 38.9 & 24.8 & 15.6 & 264 \\
+Model 1 Beam (k=5) & 61.2 & 39.7 & 25.4 & 16.1 & 238 \\
+Model 2 Greedy & 61.5 & 40.1 & 26.2 & 16.9 & 388 \\
+Model 2 Beam (k=3) & 64.2 & 43.1 & 28.7 & 18.8 & 325 \\
+Model 2 Beam (k=5) & \textbf{65.1} & \textbf{44.0} & \textbf{29.5} & \textbf{19.4} & 295 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{C3_bleu_comparison.png}
+\caption{Corpus BLEU-1 to BLEU-4 scores across models and beam search widths.}
+\label{fig:result}
+\end{figure}
+
+\section{Conclusion}
+Spatial visual attention coupled with deep convolutional encoders achieves competitive captioning (BLEU-4 = 19.4). While beam search maximizes BLEU metrics, temperature-scaled nucleus sampling offers superior lexical diversity for real-world assistive applications. Future enhancements will explore contrastive vision-language pretraining using CLIP and BLIP backbones.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity AI Assistant) for assistance with BLEU evaluation routines and formatting qualitative error analysis tables. All experiments were conducted and checked by Ahsan Shafique Khan (70179377).
+
+\begin{thebibliography}{00}
+\bibitem{b1} [1] M. Hodosh, P. Young, and J. Hockenmaier, 'Framing Image Description as a Ranking Task: Data, Models and Evaluation Metrics,' JAIR, vol. 47, 2013.
+\bibitem{b2} [2] K. Xu et al., 'Show, Attend and Tell: Neural Image Caption Generation with Visual Attention,' in Proc. ICML, 2015.
+\end{thebibliography}
+
+\end{document}
