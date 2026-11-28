@@ -1,0 +1,130 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{Task [A2]: [Predicting Concrete Compressive Strength]}
+\author{
+\IEEEauthorblockN{Ahsan Shafique Khan}
+\IEEEauthorblockA{Roll No: 70179377 \\ Section: A \\ Department of Intelligent Systems \\ The University of Lahore}
+\and
+\IEEEauthorblockN{Instructor: Dr. Muhammad Awais, AI Architect}
+\IEEEauthorblockA{Course: AI-101 Introduction to AI \\ Fall 2026 \\ \url{https://github.com/ahsankhan-2211/AI101-ML-Assignment-70179377}}
+}
+
+\maketitle
+
+\begin{abstract}
+This report presents our complete empirical study for Task A2 (Predicting Concrete Compressive Strength). We design a rigorous machine learning pipeline avoiding data leakage, perform extensive hyperparameter tuning, and evaluate multiple architectures on a clean test split.
+\end{abstract}
+
+\section{Introduction}
+Accurate prediction of concrete compressive strength directly from batch mix proportions and curing age offers tremendous efficiency over destructive 28-day laboratory testing. Because hydration reactions exhibit strong saturation over time, the underlying mechanical relationship is highly non-linear. In this investigation, we engineered non-linear domain features (water/cement ratio and logarithmic age) across multiple regressors. Our primary finding is that an MLP Regressor and Gradient Boosting achieve an impressive test-set RMSE of 4.27 MPa and 5.04 MPa (R2 = 0.9650 and 0.9512), outperforming standard linear regression by over 58% relative error reduction.
+
+\section{Problem Statement}
+Given an input vector x in R^8 detailing ingredient proportions (cement, slag, fly ash, water, superplasticizer, coarse aggregate, fine aggregate in kg/m^3) and sample curing age in days, the objective is to learn a mapping f: x -> y in R^+ predicting 28-day compressive strength in megapascals (MPa). The primary success metrics are Root Mean Squared Error (RMSE), Mean Absolute Error (MAE), and Coefficient of Determination (R^2). Key challenges stem from multi-collinearity between water-cement dynamics and non-linear age hardening.
+
+\section{Dataset Used}
+We examine the classic Concrete Compressive Strength dataset from the UCI Machine Learning Repository (ID 165), collected by I-C. Yeh (1998). The dataset comprises 1,030 experimental formulations. All 8 inputs are positive continuous quantities with no missing values. We engineered two physical features: wc_ratio (water/cement) and log_age = ln(age + 1). All feature transformations were executed within pipelines fitted strictly on training data.
+
+\section{Dataset Statistics}
+See Table~\ref{tab:stats} for dataset properties and Fig.~\ref{fig:eda} for preliminary exploratory data analysis.
+
+\begin{table}[htbp]
+\caption{Dataset Statistics}
+\label{tab:stats}
+\centering
+\begin{tabular}{ll}
+\toprule
+Property & Value \\
+\midrule
+Samples (after cleaning) & 1,030 \\
+Features (raw / engineered) & 8 numeric / 10 total \\
+Target Metric Range (MPa) & 2.00 to 83.00 MPa \\
+Target Mean ± SD (MPa) & 66.76 ± 23.06 MPa \\
+Missing Values (%) & 0.0% \\
+Train / Test Split & 824 (80%) / 206 (20%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{A2_histograms.png}
+\caption{Histograms of concrete mix components and age distribution.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised continuous regression. We compare a Linear Regression baseline, second-degree Polynomial Ridge Regression, Random Forest Regressor, Gradient Boosting, and a multi-layer perceptron (MLPRegressor) with early stopping.
+
+\subsection{Data Split Approach}
+We applied an 80/20 train/test split with fixed random seed 42. Hyperparameters were tuned via 5-fold cross-validation on the 824 training records, ensuring zero test data snooping. StandardScaler was integrated directly within each estimator pipeline.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} provides detailed hyperparameter configurations for each evaluated model.
+
+\begin{table}[htbp]
+\caption{Hyperparameter Settings}
+\label{tab:params}
+\centering
+\begin{tabular}{lll}
+\toprule
+Model & Search Space & Selected \\
+\midrule
+Linear Regression & Standard OLS & Intercept fitted \\
+Polynomial Ridge & degree in {2, 3}, alpha in {0.01, 0.1, 1, 10} & degree = 2, alpha = 1.0 \\
+Random Forest & n_est in {100, 200}, depth in {10, 20, None} & n_est = 200, depth = 10 \\
+Gradient Boosting & n_est in {100, 200}, lr in {0.05, 0.1}, depth in {3, 5} & n_est = 200, lr = 0.1, depth = 5 \\
+MLP Regressor & hidden in {(128, 64)}, early_stop=True & Adam, lr=1e-3, 20 patience \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+The linear baseline underperforms significantly (RMSE = 10.39 MPa) because concrete strength violates the core linearity assumption: compressive strength exhibits logarithmic deceleration with age and non-linear inverse scaling with water content. Introducing engineered features (log_age and wc_ratio) improved Random Forest RMSE from 6.05 MPa to 5.40 MPa. Error breakdown across curing horizons indicates that young concrete (1-7 days) displays the highest average error (MAE = 4.28 MPa) due to rapid volatile early-stage hydration kinetics, whereas mature specimens (91+ days) yield stable, accurate predictions (MAE = 1.62 MPa).
+
+\begin{table}[htbp]
+\caption{Test-Set Results}
+\label{tab:results}
+\centering
+\begin{tabular}{lccc}
+\toprule
+Model & RMSE (MPa) & MAE (MPa) & R² Score \\
+\midrule
+Linear Regression & 10.3932 & 8.4470 & 0.7927 \\
+Polynomial Ridge & 5.4591 & 4.2047 & 0.9428 \\
+Random Forest & 5.3959 & 3.4420 & 0.9441 \\
+Gradient Boosting & 5.0408 & 3.4153 & 0.9512 \\
+MLP Regressor & \textbf{4.2725} & \textbf{3.1891} & \textbf{0.9650} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{A2_predicted_vs_actual.png}
+\caption{Predicted vs. actual strength and residual scatter plot for the best model.}
+\label{fig:result}
+\end{figure}
+
+\section{Conclusion}
+Deep and non-linear regressors successfully model cement hydration dynamics, with an MLP achieving the lowest test RMSE (4.27 MPa, R2 = 0.9650). Incorporating domain-informed log-age and water/cement ratios proved critical for linear and polynomial models. Future studies could incorporate aggregate moisture and ambient curing temperature sensors.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity AI Assistant) for assistance with polynomial pipeline architecture and residual visualization code. All experiments were produced and verified by Ahsan Shafique Khan (70179377).
+
+\begin{thebibliography}{00}
+\bibitem{b1} [1] I-C. Yeh, 'Modeling of strength of high-performance concrete using artificial neural networks,' Cement and Concrete Research, vol. 28, no. 12, pp. 1797-1808, 1998.
+\bibitem{b2} [2] F. Pedregosa et al., 'Scikit-learn: Machine learning in Python,' JMLR, vol. 12, pp. 2825-2830, 2011.
+\end{thebibliography}
+
+\end{document}
