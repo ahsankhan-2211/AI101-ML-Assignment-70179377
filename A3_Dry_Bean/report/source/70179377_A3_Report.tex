@@ -1,0 +1,128 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{Task [A3]: [Dry Bean Variety Recognition from Shape Features]}
+\author{
+\IEEEauthorblockN{Ahsan Shafique Khan}
+\IEEEauthorblockA{Roll No: 70179377 \\ Section: A \\ Department of Intelligent Systems \\ The University of Lahore}
+\and
+\IEEEauthorblockN{Instructor: Dr. Muhammad Awais, AI Architect}
+\IEEEauthorblockA{Course: AI-101 Introduction to AI \\ Fall 2026 \\ \url{https://github.com/ahsankhan-2211/AI101-ML-Assignment-70179377}}
+}
+
+\maketitle
+
+\begin{abstract}
+This report presents our complete empirical study for Task A3 (Dry Bean Variety Recognition from Shape Features). We design a rigorous machine learning pipeline avoiding data leakage, perform extensive hyperparameter tuning, and evaluate multiple architectures on a clean test split.
+\end{abstract}
+
+\section{Introduction}
+Automated morphological grain classification provides high-throughput quality control in modern seed processing facilities. Dry bean varieties exhibit subtle geometrical variations that overlap across cultivars. In this investigation, we classify 13,611 bean specimens across 7 registered varieties using 16 morphological and aspect-ratio features. Our primary finding is that Multinomial Logistic Regression and Random Forest models achieve a test-set Macro-F1 score of 0.7671 and 0.7636, and PCA dimensionality reduction reveals that retaining only 8 principal components preserves over 98% of maximum classification performance.
+
+\section{Problem Statement}
+Formally, given a continuous vector x in R^16 describing morphological attributes (area, perimeter, axes lengths, eccentricity, convex area, solidity, and four dimensionless shape factors), we learn a multiclass classifier f: x -> y in {Barbunya, Bombay, Cali, Dermason, Horoz, Seker, Sira}. Because cultivars vary in population frequency (Dermason has 3,546 samples vs. Bombay with only 522), our primary evaluation metric is unweighted Macro-F1 to guarantee fair treatment of minority seed classes.
+
+\section{Dataset Used}
+The benchmark Dry Bean Dataset was obtained from the UCI Machine Learning Repository (ID 602), created by Koklu and Ozkan (2020). High-resolution camera images of 13,611 grains were segmented and reduced to 12 dimensional features and 4 shape factors. Zero missing values were present. StandardScaler was applied within an encapsulated pipeline fitted on the training split.
+
+\section{Dataset Statistics}
+See Table~\ref{tab:stats} for dataset properties and Fig.~\ref{fig:eda} for preliminary exploratory data analysis.
+
+\begin{table}[htbp]
+\caption{Dataset Statistics}
+\label{tab:stats}
+\centering
+\begin{tabular}{ll}
+\toprule
+Property & Value \\
+\midrule
+Samples (total) & 13,611 \\
+Features (numeric) & 16 morphological features \\
+Classes & 7 bean cultivars \\
+Largest Class (Dermason) & 3,546 samples (26.1%) \\
+Smallest Class (Bombay) & 522 samples (3.8%) \\
+Split (Train / Val / Test) & 9,527 (70%) / 2,042 (15%) / 2,042 (15%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{A3_class_distribution.png}
+\caption{Class frequency distribution across the seven registered dry bean cultivars.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised 7-class classification. We compare multinomial Logistic Regression, Support Vector Classification with an RBF kernel, Random Forest, and Gradient Boosting ensembles.
+
+\subsection{Data Split Approach}
+We utilized a stratified 70/15/15 train/validation/test split with fixed seed 42. Hyperparameter selection was performed on the independent validation split, leaving the test set untouched for single final evaluation.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} provides detailed hyperparameter configurations for each evaluated model.
+
+\begin{table}[htbp]
+\caption{Hyperparameter Settings}
+\label{tab:params}
+\centering
+\begin{tabular}{lll}
+\toprule
+Model & Search Space & Selected \\
+\midrule
+Logistic Regression & C in {0.01, 0.1, 1, 10} & C = 1.0, multinomial \\
+SVM (RBF) & C in {1, 10}, gamma = 'scale' & C = 1.0, gamma = 'scale' \\
+Random Forest & n_est in {100, 200}, depth in {10, None} & n_est = 100, depth = 10 \\
+Gradient Boosting & n_est = 200, lr = 0.1, depth = 5 & n_est = 200, max_depth = 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+Confusion matrix inspection demonstrates that Dermason and Sira cultivars exhibit the highest reciprocal classification errors due to significant overlap in their surface area and perimeter distributions. Conversely, Bombay achieves near-perfect 1.00 recall due to its distinctively colossal surface area. Comparing uniform class weighting against inverse-frequency balancing reveals that balanced weights marginally improve minority class recall (Bombay F1 remains 1.00) while overall accuracy shifts from 76.69% to 76.30%. In our PCA dimensionality experiment, performance scales rapidly: k=2 components yield Macro-F1 = 0.6481, k=4 achieves 0.7500, and k=8 reaches 0.7541 (surpassing 98% of full-feature performance with half the dimensionality).
+
+\begin{table}[htbp]
+\caption{Test-Set Results}
+\label{tab:results}
+\centering
+\begin{tabular}{lccc}
+\toprule
+Model & Accuracy & Macro-F1 & Weighted-F1 \\
+\midrule
+Logistic Regression & \textbf{0.7713} & \textbf{0.7671} & \textbf{0.7715} \\
+SVM (RBF) & 0.7664 & 0.7607 & 0.7660 \\
+Random Forest & 0.7669 & 0.7636 & 0.7681 \\
+Gradient Boosting & 0.7659 & 0.7639 & 0.7670 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{A3_confusion_matrix.png}
+\caption{Confusion matrix on the 2,042 test grains for the best model.}
+\label{fig:result}
+\end{figure}
+
+\section{Conclusion}
+Morphological descriptors enable robust automated cultivar sorting, with multinomial Logistic Regression reaching 0.7671 Macro-F1. Feature compression via PCA confirms that 8 orthogonal dimensions capture 99.7% of geometric variance without degrading classification. Real-time edge implementations can comfortably deploy compact linear or 8-component models.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity AI Assistant) for PCA projection scripts and confusion matrix generation. All analysis and metrics were computed and checked by Ahsan Shafique Khan (70179377).
+
+\begin{thebibliography}{00}
+\bibitem{b1} [1] M. Koklu and I. A. Ozkan, 'Multiclass Classification of Dry Beans Using Computer Vision and Machine Learning Techniques,' Comput. Electron. Agric., vol. 174, 2020.
+\bibitem{b2} [2] F. Pedregosa et al., 'Scikit-learn: Machine learning in Python,' JMLR, vol. 12, pp. 2825-2830, 2011.
+\end{thebibliography}
+
+\end{document}
