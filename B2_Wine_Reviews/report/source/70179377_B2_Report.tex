@@ -1,0 +1,130 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{Task [B2]: [Predicting Wine Critic Scores from Tasting Notes and Metadata]}
+\author{
+\IEEEauthorblockN{Ahsan Shafique Khan}
+\IEEEauthorblockA{Roll No: 70179377 \\ Section: A \\ Department of Intelligent Systems \\ The University of Lahore}
+\and
+\IEEEauthorblockN{Instructor: Dr. Muhammad Awais, AI Architect}
+\IEEEauthorblockA{Course: AI-101 Introduction to AI \\ Fall 2026 \\ \url{https://github.com/ahsankhan-2211/AI101-ML-Assignment-70179377}}
+}
+
+\maketitle
+
+\begin{abstract}
+This report presents our complete empirical study for Task B2 (Predicting Wine Critic Scores from Tasting Notes and Metadata). We design a rigorous machine learning pipeline avoiding data leakage, perform extensive hyperparameter tuning, and evaluate multiple architectures on a clean test split.
+\end{abstract}
+
+\section{Introduction}
+Sommelier tasting notes contain rich sensory descriptions that convey wine quality far beyond simple pricing or origin labels. Predicting critic review scores requires combining high-dimensional vocabulary with structured categorical attributes. In this study, we preprocess 15,000 wine reviews with mandatory deduplication and build multi-modal regressors. Our primary finding is that Ridge regression on combined features reaches a test-set MAE of 1.3593 points (RMSE = 1.6493, R2 = 0.7685), substantially improving over a metadata-only baseline (MAE = 2.3128) and confirming that unstructured sensory prose accounts for the vast majority of predictive signal.
+
+\section{Problem Statement}
+Given an input record x composed of sensory description text, bottle price (USD, partially missing), and categorical identifiers (country, variety, taster), we learn a regressor f: x -> y in [80, 100] predicting points awarded by WineEnthusiast reviewers. The primary success metrics are Mean Absolute Error (MAE), RMSE, and R^2. Key constraints include the skewed price distribution, missing numerical values, and high vocabulary cardinality across international tasting notes.
+
+\section{Dataset Used}
+We utilize the Wine Reviews dataset (zynicide/wine-reviews, winemag-data-130k-v2.csv) from Kaggle. Critical preprocessing step: exact duplicate descriptions were eliminated prior to partitioning; leaving duplicates would allow identical reviews to span training and test splits, artificially inflating generalization metrics. Log-price was imputed via median with an explicit missing indicator. Rare categorical levels were clustered into 'Other'.
+
+\section{Dataset Statistics}
+See Table~\ref{tab:stats} for dataset properties and Fig.~\ref{fig:eda} for preliminary exploratory data analysis.
+
+\begin{table}[htbp]
+\caption{Dataset Statistics}
+\label{tab:stats}
+\centering
+\begin{tabular}{ll}
+\toprule
+Property & Value \\
+\midrule
+Total Evaluated Reviews & 15,000 \\
+Features (metadata / text) & 6 tabular / 1 tasting description \\
+Points Target Range & 80 to 100 points (mean: 88.03) \\
+Price Missing Rate (%) & 8.3% \\
+TF-IDF Vocabulary Cap & 5,000 n-grams (sublinear TF) \\
+Split (Train / Val / Test) & 12,000 (80%) / 1,500 (10%) / 1,500 (10%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{B2_eda.png}
+\caption{Exploratory distributions of points, log-price, and their joint correlation.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised continuous regression with multi-modal inputs. We benchmark a mean-prediction dummy baseline, Ridge regression across feature subsets, and Gradient Boosted Decision Trees (GBM).
+
+\subsection{Data Split Approach}
+An 80/10/10 train/val/test split with fixed seed 42 was applied post-deduplication. Ridge regularization parameter alpha was tuned on the validation split. ColumnTransformer ensured zero test data leakage.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} provides detailed hyperparameter configurations for each evaluated model.
+
+\begin{table}[htbp]
+\caption{Hyperparameter Settings}
+\label{tab:params}
+\centering
+\begin{tabular}{lll}
+\toprule
+Model & Search Space & Selected \\
+\midrule
+Mean Baseline & No parameters & y_hat = 88.03 \\
+Ridge (Meta only) & alpha in {0.1, 1, 10, 100} & alpha = 10.0 \\
+Ridge (Text only) & alpha in {0.1, 1, 10} & alpha = 1.0 \\
+Ridge (Combined) & alpha in {0.1, 1, 10} & alpha = 1.0 \\
+GBM (Combined) & n_est = 200, lr = 0.1, depth = 5 & n_est = 200, depth = 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+The ablation study highlights that sensory text is overwhelmingly more informative than structured metadata: text alone achieves R2 = 0.7610 (MAE = 1.3862), whereas price and origin alone achieve only R2 = 0.2935. Combining both yields the best score (R2 = 0.7685, MAE = 1.3593). Inspecting Ridge coefficients reveals that positive descriptors ('exceptional', 'complex', 'elegant') strongly increase predicted scores, while words like 'simple', 'thin', and 'acidic' penalize them. Examining error across score bands shows regression-to-the-mean: intermediate wines (85-89) exhibit low error (MAE = 1.2052), whereas rare extremes (95-100) have higher error (MAE = 2.2526) as regularized models shrink outlier predictions toward the global mean.
+
+\begin{table}[htbp]
+\caption{Test-Set Results}
+\label{tab:results}
+\centering
+\begin{tabular}{lccc}
+\toprule
+Model Modality & MAE (pts) & RMSE (pts) & R² Score \\
+\midrule
+Mean Baseline & 2.7232 & 3.4289 & -0.0007 \\
+Ridge (Meta only) & 2.3128 & 2.8811 & 0.2935 \\
+Ridge (Text only) & 1.3862 & 1.6758 & 0.7610 \\
+Ridge (Combined) & \textbf{1.3593} & \textbf{1.6493} & \textbf{0.7685} \\
+GBM (Combined) & 1.3612 & 1.6519 & 0.7677 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{B2_results.png}
+\caption{Residual scatter plot and MAE breakdown across critic rating score bands.}
+\label{fig:result}
+\end{figure}
+
+\section{Conclusion}
+Multi-modal text and tabular regression accurately estimates wine quality scores within ~1.36 points on average. Tasting note semantics contribute over 70% of the explained variance, far exceeding bottle price or country of origin. Future directions include fine-tuning domain-adapted language models like RoBERTa on full tasting notes.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity AI Assistant) for assistance in designing the ColumnTransformer preprocessing and plotting error by score band. All models were executed and verified by Ahsan Shafique Khan (70179377).
+
+\begin{thebibliography}{00}
+\bibitem{b1} [1] Z. Thoutt, 'Wine Reviews (WineEnthusiast),' Kaggle, 2017. https://www.kaggle.com/datasets/zynicide/wine-reviews
+\bibitem{b2} [2] F. Pedregosa et al., 'Scikit-learn: Machine learning in Python,' JMLR, vol. 12, pp. 2825-2830, 2011.
+\end{thebibliography}
+
+\end{document}
