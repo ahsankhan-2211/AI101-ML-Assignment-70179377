@@ -1,0 +1,49 @@
+# Core scientific computing
+numpy==1.26.4
+pandas==2.2.2
+scipy==1.13.1
+
+# Machine learning
+scikit-learn==1.5.1
+xgboost==2.0.3
+lightgbm==4.3.0
+imbalanced-learn==0.12.3
+
+# Deep learning
+torch==2.3.1
+torchvision==0.18.1
+tensorflow==2.16.1
+keras==3.3.3
+
+# Hugging Face ecosystem
+transformers==4.41.2
+datasets==2.19.2
+evaluate==0.4.2
+sacrebleu==2.4.3
+rouge-score==0.1.2
+sentencepiece==0.2.0
+accelerate==0.30.1
+
+# NLP
+nltk==3.8.1
+gensim==4.3.2
+
+# Data access
+ucimlrepo==0.0.6
+kaggle==1.6.14
+
+# Visualisation
+matplotlib==3.9.0
+seaborn==0.13.2
+pillow==10.3.0
+
+# Notebooks & reporting
+jupyter==1.0.0
+ipykernel==6.29.4
+nbconvert==7.16.4
+reportlab==4.2.0
+fpdf2==2.7.9
+
+# Utilities
+tqdm==4.66.4
+joblib==1.4.2

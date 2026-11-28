@@ -1,0 +1,79 @@
+# ── Datasets (never commit raw data) ──────────────────────────────────────────
+data/
+*.csv
+*.xlsx
+*.xls
+*.json
+*.jsonl
+*.parquet
+*.zip
+*.tar.gz
+*.tar.bz2
+*.7z
+
+# ── Large model / checkpoint files ────────────────────────────────────────────
+*.pt
+*.pth
+*.h5
+*.hdf5
+*.pkl
+*.joblib
+*.bin
+*.safetensors
+*.ckpt
+*.onnx
+
+# ── Python cache ───────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+.pytest_cache/
+.mypy_cache/
+
+# ── Virtual environments ────────────────────────────────────────────────────────
+venv/
+env/
+.env/
+.venv/
+ENV/
+
+# ── Conda envs ─────────────────────────────────────────────────────────────────
+.conda/
+
+# ── Jupyter ────────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+
+# ── OS files ───────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── IDE files ─────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Log & output files ────────────────────────────────────────────────────────
+*.log
+runs/
+outputs/
+checkpoints/
+wandb/
+mlruns/
+
+# ── Temp / scratch ────────────────────────────────────────────────────────────
+tmp/
+scratch/
+*.tmp
+
+# ─── Keep these tracked ────────────────────────────────────────────────────────
+!requirements.txt
+!README.md
+!AI_DISCLOSURE.md
+!**/data/README.md
+!**/*.ipynb
+!**/*.pdf
+!**/figures/*.png
+!**/figures/*.jpg
