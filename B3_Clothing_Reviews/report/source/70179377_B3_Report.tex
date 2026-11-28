@@ -1,0 +1,130 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{Task [B3]: [Predicting Star Ratings of E-Commerce Clothing Reviews]}
+\author{
+\IEEEauthorblockN{Ahsan Shafique Khan}
+\IEEEauthorblockA{Roll No: 70179377 \\ Section: A \\ Department of Intelligent Systems \\ The University of Lahore}
+\and
+\IEEEauthorblockN{Instructor: Dr. Muhammad Awais, AI Architect}
+\IEEEauthorblockA{Course: AI-101 Introduction to AI \\ Fall 2026 \\ \url{https://github.com/ahsankhan-2211/AI101-ML-Assignment-70179377}}
+}
+
+\maketitle
+
+\begin{abstract}
+This report presents our complete empirical study for Task B3 (Predicting Star Ratings of E-Commerce Clothing Reviews). We design a rigorous machine learning pipeline avoiding data leakage, perform extensive hyperparameter tuning, and evaluate multiple architectures on a clean test split.
+\end{abstract}
+
+\section{Introduction}
+Customer star ratings on retail platforms provide indispensable product feedback but are heavily skewed toward extreme positive scores (5 stars). Accurately predicting fine-grained 1-5 star ratings from unstructured customer prose requires robust handling of class imbalance and strict avoidance of post-purchase data leakage. In this study, we process 23,486 clothing reviews without using the leaking 'Recommended IND' column. Our primary finding is that a balanced Random Forest and multinomial Logistic Regression achieve test-set Macro-F1 scores of 0.5507 and 0.5241, while reframing the task into a 3-class sentiment problem elevates Macro-F1 to 0.9347.
+
+\section{Problem Statement}
+Given an input record x comprising customer review title and body, customer age, positive feedback upvotes, and departmental categories (division, department, class), the goal is to predict an ordinal rating y in {1, 2, 3, 4, 5}. The primary metrics are Macro-F1, Weighted-F1, and Ordinal Mean Absolute Error (|predicted - true|). Crucial leakage constraint: the feature 'Recommended IND' must be excluded because it is filled simultaneously with the rating at checkout and would artificially inflate performance.
+
+\section{Dataset Used}
+We evaluate the Women's E-Commerce Clothing Reviews dataset from Kaggle (nicapotato/womens-ecommerce-clothing-reviews) containing 23,486 records. Empty review texts were removed and titles merged into review bodies. Numerical features include Age, log1p(Positive Feedback Count), and character length. Division, Department, and Class were one-hot encoded. TF-IDF vectorization extracted 5,000 sublinear uni- and bi-grams.
+
+\section{Dataset Statistics}
+See Table~\ref{tab:stats} for dataset properties and Fig.~\ref{fig:eda} for preliminary exploratory data analysis.
+
+\begin{table}[htbp]
+\caption{Dataset Statistics}
+\label{tab:stats}
+\centering
+\begin{tabular}{ll}
+\toprule
+Property & Value \\
+\midrule
+Total Analyzed Reviews & 23,486 \\
+Features (structured / text) & 6 tabular / 1 merged text \\
+Rating Distribution & 1★: 924, 2★: 1239, 3★: 2036, 4★: 5112, 5★: 14175 \\
+Majority Class Proportion & 60.4% (5 stars) \\
+Leakage Prevention & Excluded Recommended IND \\
+Split (Train / Val / Test) & 16,440 (70%) / 3,523 (15%) / 3,523 (15%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{B3_eda.png}
+\caption{Rating distribution, review length boxplots, and age histogram.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised ordinal multiclass classification. We train multinomial Logistic Regression, Linear Support Vector Classification (calibrated), and balanced Random Forest ensembles.
+
+\subsection{Data Split Approach}
+A stratified 70/15/15 split with fixed seed 42 preserved class proportions across all five rating tiers. Feature preprocessing was encapsulated in a ColumnTransformer fit on training data only.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} provides detailed hyperparameter configurations for each evaluated model.
+
+\begin{table}[htbp]
+\caption{Hyperparameter Settings}
+\label{tab:params}
+\centering
+\begin{tabular}{lll}
+\toprule
+Model & Search Space & Selected \\
+\midrule
+LR (Struct only) & C in {0.1, 1, 10}, multinomial & C = 1.0, L2 \\
+LR (Text only) & C in {0.1, 1, 10}, sublinear_tf=True & C = 1.0, L2 \\
+LR (Combined) & C in {0.1, 1, 10}, all features & C = 1.0, L2 \\
+Linear SVM & C in {0.1, 0.5, 1.0}, calibrated & C = 0.5, 3-fold calib \\
+RF (Balanced) & n_est in {100, 200}, class_weight='balanced' & n_est = 200, balanced \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+Analysis of the 5x5 confusion matrix reveals that adjacent ratings 4 vs. 5 stars exhibit the highest mutual confusion. This reflects inherent human labeling ambiguity: distinguishing 'very good' from 'excellent' from text alone is subjective. In the ablation study, structured features alone yield low Macro-F1 (0.3037), but adding them to text (0.4774) improves combined Macro-F1 to 0.5241 and lowers ordinal error to 0.3128 stars. When reframing into an actionable 3-class business formulation (Negative: 1-2, Neutral: 3, Positive: 4-5), Macro-F1 jumps dramatically to 0.9347 (accuracy = 97.02%), demonstrating that 3-class sentiment is vastly more reliable for automated customer service routing.
+
+\begin{table}[htbp]
+\caption{Test-Set Results}
+\label{tab:results}
+\centering
+\begin{tabular}{lcccc}
+\toprule
+Model Modality & Accuracy & Macro-F1 & Weighted-F1 & Ord-MAE \\
+\midrule
+LR (Struct only) & 0.6333 & 0.3037 & 0.5279 & 0.4823 \\
+LR (Text only) & 0.6946 & 0.4774 & 0.6050 & 0.3835 \\
+LR (Combined) & \textbf{0.7176} & 0.5241 & 0.6225 & \textbf{0.3128} \\
+LinearSVM (Combined) & 0.7116 & 0.5256 & 0.6190 & 0.3236 \\
+RF balanced (Combined) & 0.6622 & \textbf{0.5507} & \textbf{0.6313} & 0.3778 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{B3_results.png}
+\caption{Confusion matrix and ablation Macro-F1 across feature subsets.}
+\label{fig:result}
+\end{figure}
+
+\section{Conclusion}
+Multi-modal text classification achieves strong ordinal agreement (Ord-MAE = 0.31 stars), with balanced Random Forest reaching 0.5507 Macro-F1. Reframing to 3 classes provides superior commercial utility (Macro-F1 = 0.9347). Future implementations could incorporate ordinal loss functions to explicitly penalize distant prediction errors.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity AI Assistant) for assistance with the ordinal MAE metric calculation and 3-class reframing code. All models were trained and verified by Ahsan Shafique Khan (70179377).
+
+\begin{thebibliography}{00}
+\bibitem{b1} [1] N. Nick, 'Women's E-Commerce Clothing Reviews,' Kaggle, 2018. https://www.kaggle.com/datasets/nicapotato/womens-ecommerce-clothing-reviews
+\bibitem{b2} [2] F. Pedregosa et al., 'Scikit-learn: Machine learning in Python,' JMLR, vol. 12, pp. 2825-2830, 2011.
+\end{thebibliography}
+
+\end{document}
