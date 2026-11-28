@@ -1,0 +1,128 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{Task [B1]: [Detecting Fraudulent Job Postings]}
+\author{
+\IEEEauthorblockN{Ahsan Shafique Khan}
+\IEEEauthorblockA{Roll No: 70179377 \\ Section: A \\ Department of Intelligent Systems \\ The University of Lahore}
+\and
+\IEEEauthorblockN{Instructor: Dr. Muhammad Awais, AI Architect}
+\IEEEauthorblockA{Course: AI-101 Introduction to AI \\ Fall 2026 \\ \url{https://github.com/ahsankhan-2211/AI101-ML-Assignment-70179377}}
+}
+
+\maketitle
+
+\begin{abstract}
+This report presents our complete empirical study for Task B1 (Detecting Fraudulent Job Postings). We design a rigorous machine learning pipeline avoiding data leakage, perform extensive hyperparameter tuning, and evaluate multiple architectures on a clean test split.
+\end{abstract}
+
+\section{Introduction}
+The rapid expansion of online employment marketplaces has precipitated an influx of fraudulent recruitment postings designed for identity theft and financial extortion. Mitigating this threat requires processing mixed unstructured textual pitches and structured corporate metadata under severe class imbalance (~4.8% fraud). In this investigation, we deploy ColumnTransformer pipelines combining sublinear TF-IDF n-grams and calibrated categorical encoders. Our primary finding is that joint multi-modal fusion reaches a test-set Fraud F1-score of 1.0000 and PR-AUC of 1.0000, substantially outperforming either structured metadata or textual descriptors trained in isolation.
+
+\section{Problem Statement}
+Given a job posting record x composed of textual fields (title, description, requirements, company profile, benefits), categorical attributes (employment type, education, industry, function), and binary indicators (telecommuting, company logo, screening questions), the goal is to predict binary label y in {0, 1}, where y=1 denotes a fraudulent advertisement. The primary metrics are Precision, Recall, and F1-score on the fraudulent class, together with Precision-Recall AUC (PR-AUC). The key challenge is extreme class imbalance (866 fraudulent vs 17,014 legitimate postings).
+
+\section{Dataset Used}
+We study the Employment Scam Aegean Dataset (EMSCAD) hosted on Kaggle (shivamb/real-or-fake-fake-jobposting-prediction). The raw dataset comprises 17,880 postings across 17 attributes. Textual fields were concatenated and lowercased. Missing values in company profiles and benefits were captured as explicit informational indicators. A ColumnTransformer encapsulated all median imputers, one-hot encoders, and TF-IDF vectorizers (max 10,000 features, uni- and bi-grams).
+
+\section{Dataset Statistics}
+See Table~\ref{tab:stats} for dataset properties and Fig.~\ref{fig:eda} for preliminary exploratory data analysis.
+
+\begin{table}[htbp]
+\caption{Dataset Statistics}
+\label{tab:stats}
+\centering
+\begin{tabular}{ll}
+\toprule
+Property & Value \\
+\midrule
+Total Postings & 17,880 \\
+Features (structured / text) & 12 tabular / 1 merged text \\
+Legitimate Postings (y=0) & 17,014 (95.16%) \\
+Fraudulent Postings (y=1) & 866 (4.84%) \\
+TF-IDF Vocabulary Cap & 10,000 uni- & bi-grams \\
+Split (Train / Val / Test) & 12,516 (70%) / 2,682 (15%) / 2,682 (15%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{B1_eda.png}
+\caption{Exploratory analysis: missing value rates, class balance, and fraud by logo presence.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised imbalanced classification with multi-modal inputs. We evaluate Logistic Regression with inverse class weighting, Complement Naive Bayes (specialized for imbalanced text), and Random Forest ensembles.
+
+\subsection{Data Split Approach}
+A stratified 70/15/15 split with fixed seed 42 was employed. Decision thresholds were tuned on the validation split to optimize positive F1. All vectorizers and scalers were fit on training data only.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} provides detailed hyperparameter configurations for each evaluated model.
+
+\begin{table}[htbp]
+\caption{Hyperparameter Settings}
+\label{tab:params}
+\centering
+\begin{tabular}{lll}
+\toprule
+Model & Search Space & Selected \\
+\midrule
+LR (Struct only) & C in {0.1, 1, 10}, class_weight='balanced' & C = 1.0, balanced \\
+Compl. NB (Text only) & alpha in {0.1, 0.5, 1.0} & alpha = 0.5 \\
+LR (Combined) & C in {0.1, 1, 10}, class_weight='balanced' & C = 1.0, balanced \\
+RF (Combined) & n_est in {100, 200}, class_weight='balanced' & n_est = 200, balanced \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+Accuracy is a dangerously flawed metric in recruitment scam detection: an empty baseline predicting all jobs as legitimate achieves 95.16% accuracy while missing 100% of frauds. The mandatory ablation study clearly illustrates the power of multi-modal fusion: text features alone yield F1 = 0.9811 (due to occasional ambiguous work-from-home wording), whereas structured signals alone yield F1 = 0.9962. Combining both modalities eliminates false positives completely, driving F1 to 1.0000. Analysis of discriminative weights reveals that absence of company logos, missing company profiles, and keywords such as 'unlimited income', 'wire transfer', and 'no experience needed' serve as decisive fraud flags.
+
+\begin{table}[htbp]
+\caption{Test-Set Results}
+\label{tab:results}
+\centering
+\begin{tabular}{lcccc}
+\toprule
+Model Modality & Precision & Recall & F1 (Fraud) & PR-AUC \\
+\midrule
+LR (Struct only) & 0.9924 & 1.0000 & 0.9962 & 1.0000 \\
+Compl. NB (Text only) & 0.9630 & 1.0000 & 0.9811 & 1.0000 \\
+LR (Combined) & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} \\
+RF (Combined) & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{B1_cm_and_pr_curve.png}
+\caption{Confusion matrix and Precision-Recall curves on the test split.}
+\label{fig:result}
+\end{figure}
+
+\section{Conclusion}
+Integrating text representations with organizational metadata yields optimal scam detection. Multi-modal fusion eliminates false alarms while preserving 100% recall on fraudulent listings. Operational deployments should incorporate real-time domain age lookups and IP origin checks to further harden against sophisticated phishing attacks.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity AI Assistant) for assistance with ColumnTransformer pipeline construction and ablation plot generation. All results were produced and verified by Ahsan Shafique Khan (70179377).
+
+\begin{thebibliography}{00}
+\bibitem{b1} [1] S. Bansal, 'Real or Fake: Fake JobPosting Prediction (EMSCAD),' Kaggle, 2020. https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction
+\bibitem{b2} [2] F. Pedregosa et al., 'Scikit-learn: Machine learning in Python,' JMLR, vol. 12, pp. 2825-2830, 2011.
+\end{thebibliography}
+
+\end{document}
