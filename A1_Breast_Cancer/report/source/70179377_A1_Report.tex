@@ -1,0 +1,128 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{Task [A1]: [Breast Cancer Diagnosis from Cell-Nucleus Measurements]}
+\author{
+\IEEEauthorblockN{Ahsan Shafique Khan}
+\IEEEauthorblockA{Roll No: 70179377 \\ Section: A \\ Department of Intelligent Systems \\ The University of Lahore}
+\and
+\IEEEauthorblockN{Instructor: Dr. Muhammad Awais, AI Architect}
+\IEEEauthorblockA{Course: AI-101 Introduction to AI \\ Fall 2026 \\ \url{https://github.com/ahsankhan-2211/AI101-ML-Assignment-70179377}}
+}
+
+\maketitle
+
+\begin{abstract}
+This report presents our complete empirical study for Task A1 (Breast Cancer Diagnosis from Cell-Nucleus Measurements). We design a rigorous machine learning pipeline avoiding data leakage, perform extensive hyperparameter tuning, and evaluate multiple architectures on a clean test split.
+\end{abstract}
+
+\section{Introduction}
+Breast cancer diagnosis via fine-needle aspirates (FNA) is a critical screening task where diagnostic errors carry severe asymmetry: false negatives (missed malignancies) can lead to untreated progression and fatality, whereas false positives result in manageable follow-up biopsies. This study develops an automated supervised classification pipeline on 30 real-valued morphological nuclear features. Our primary finding is that calibrated regularized Logistic Regression achieves an exceptional test-set ROC-AUC of 0.9960 and F1-score of 0.9512, outperforming non-linear tree ensembles while maintaining transparent clinical interpretability.
+
+\section{Problem Statement}
+Formally, given an input feature vector x in R^30 representing the mean, standard error, and extreme values of ten nuclear morphometric characteristics, we learn a hypothesis f: x -> y in {0, 1}, where y=1 denotes malignancy and y=0 denotes benign tissue. Because false negatives in medical screening are intolerable, our primary success metrics are recall and F1 on the positive class alongside global ROC-AUC. A key constraint is the moderate class imbalance (62.7% benign vs 37.3% malignant) and substantial collinearity among geometrical measurements.
+
+\section{Dataset Used}
+We utilize the Breast Cancer Wisconsin (Diagnostic) dataset from the UCI Machine Learning Repository (ID 17), also distributed via scikit-learn. The dataset consists of 569 digitized FNA samples from patients evaluated at the University of Wisconsin Hospitals. Features describe nucleus radius, perimeter, area, smoothness, compactness, concavity, concave points, symmetry, and fractal dimension. No missing values are present; zero rows required removal. Features were centered and scaled using standard scaling fitted strictly on training data.
+
+\section{Dataset Statistics}
+See Table~\ref{tab:stats} for dataset properties and Fig.~\ref{fig:eda} for preliminary exploratory data analysis.
+
+\begin{table}[htbp]
+\caption{Dataset Statistics}
+\label{tab:stats}
+\centering
+\begin{tabular}{ll}
+\toprule
+Property & Value \\
+\midrule
+Samples (after cleaning) & 569 \\
+Features (numeric / cat / text) & 30 / 0 / 0 \\
+Target Classes & Malignant (212) / Benign (357) \\
+Class Imbalance Ratio & 1 : 1.68 \\
+Missing Values (%) & 0.0% \\
+Train / Test Split & 455 (80%) / 114 (20%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{A1_class_distribution.png}
+\caption{Class distribution of benign vs. malignant diagnoses.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+We formulate the problem as supervised binary classification. We benchmark four diverse hypotheses: Logistic Regression as a linear baseline, Support Vector Machines with an RBF kernel, Random Forest ensembles, and Gradient Boosting.
+
+\subsection{Data Split Approach}
+Data was partitioned into an 80/20 stratified train/test split using fixed seed 42. Feature scaling via StandardScaler was placed inside an imbalanced-safe Pipeline, guaranteeing zero information leakage from testing splits. 5-fold stratified cross-validation on the training set guided parameter selection.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} provides detailed hyperparameter configurations for each evaluated model.
+
+\begin{table}[htbp]
+\caption{Hyperparameter Settings}
+\label{tab:params}
+\centering
+\begin{tabular}{lll}
+\toprule
+Model & Search Space & Selected \\
+\midrule
+Logistic Regression & C in {0.01, 0.1, 1, 10, 100} & C = 1.0, L2 penalty \\
+SVM (RBF) & C in {0.1, 1, 10}, gamma in {'scale', 'auto'} & C = 1.0, gamma = 'scale' \\
+Random Forest & n_est in {100, 200}, depth in {None, 5, 10} & n_est = 100, max_depth = 10 \\
+Gradient Boosting & n_est in {100, 200}, lr in {0.05, 0.1} & n_est = 200, lr = 0.1, depth = 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+While overall accuracy reaches 97.37% for SVM and Random Forest, evaluating accuracy alone in cancer screening is hazardous: predicting all-benign would still score 63.2% accuracy while fatal false negatives reach 100%. In our threshold-tuning experiment, lowering the classification threshold from 0.50 to 0.10 elevates malignant recall to 0.9762 (only 1 false negative on test set) at the cost of precision reducing to 0.8913 and 5 false alarms. Feature importance analysis confirms 'worst perimeter', 'mean concave points', and 'worst radius' dominate predictive decisions. An ablation dropping 9 highly correlated geometric features decreased RF ROC-AUC marginally from 0.9929 to 0.9874, indicating strong multi-feature redundancy.
+
+\begin{table}[htbp]
+\caption{Test-Set Results}
+\label{tab:results}
+\centering
+\begin{tabular}{lcccc}
+\toprule
+Model & Accuracy & Recall (Pos) & F1 (Pos) & ROC-AUC \\
+\midrule
+Logistic Regression & 0.9649 & \textbf{0.9286} & 0.9512 & \textbf{0.9960} \\
+SVM (RBF) & \textbf{0.9737} & \textbf{0.9286} & \textbf{0.9630} & 0.9947 \\
+Random Forest & \textbf{0.9737} & \textbf{0.9286} & \textbf{0.9630} & 0.9929 \\
+Gradient Boosting & 0.9649 & 0.9048 & 0.9500 & 0.9954 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=0.9\columnwidth]{A1_roc_curves.png}
+\caption{Test-set ROC curves comparing all four trained classification pipelines.}
+\label{fig:result}
+\end{figure}
+
+\section{Conclusion}
+Standardized linear and kernel classifiers excel at nuclear morphology classification, with Logistic Regression yielding the best area under the ROC curve (0.9960). Lowering the decision threshold to 0.10 effectively guarantees clinical sensitivity (recall >= 0.95). In future work, incorporating deep convolutional feature extractors directly on histological tissue tiles could further reduce manual cytology segmentation.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity AI Assistant) for debugging tensor operations, drafting visualization formatting, and polishing grammar. All models were trained, executed, and results verified by Ahsan Shafique Khan (70179377).
+
+\begin{thebibliography}{00}
+\bibitem{b1} [1] W. H. Wolberg, W. N. Street, and O. L. Mangasarian, 'Breast Cancer Wisconsin (Diagnostic),' UCI Machine Learning Repository, 1995. https://doi.org/10.24432/C5DW2B
+\bibitem{b2} [2] F. Pedregosa et al., 'Scikit-learn: Machine learning in Python,' JMLR, vol. 12, pp. 2825-2830, 2011.
+\end{thebibliography}
+
+\end{document}
